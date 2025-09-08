@@ -1,0 +1,242 @@
+{
+  "project": {
+    "name": "Time Logger System",
+    "description": "Unix-based timestamp logging and monitoring solution",
+    "version": "1.0.0",
+    "language": "bash",
+    "platform": "Unix/Linux"
+  },
+  "components": [
+    {
+      "name": "time_logger.sh",
+      "type": "logging_daemon",
+      "purpose": "Continuous timestamp logging service",
+      "requirements": {
+        "permissions": "executable (chmod +x)",
+        "dependencies": ["bash", "date", "touch", "chmod"],
+        "output_file": "time.log",
+        "file_permissions": "644"
+      },
+      "implementation": {
+        "shebang": "#!/bin/bash",
+        "variables": {
+          "LOG_FILE": "time.log",
+          "INTERVAL": 10,
+          "RUNNING": true
+        },
+        "functions": [
+          {
+            "name": "cleanup",
+            "purpose": "Handle SIGINT signal for graceful shutdown",
+            "implementation": [
+              "Print shutdown message in Hebrew",
+              "Set RUNNING=false",
+              "Print stop message in English",
+              "Exit with code 0"
+            ]
+          },
+          {
+            "name": "create_log_file",
+            "purpose": "Create log file with proper permissions",
+            "implementation": [
+              "Check if LOG_FILE exists",
+              "If not exists: touch LOG_FILE",
+              "Set permissions to 644",
+              "Print creation status"
+            ]
+          },
+          {
+            "name": "write_timestamp",
+            "purpose": "Write current timestamp to log file",
+            "implementation": [
+              "Generate timestamp using date '+%Y-%m-%d %H:%M:%S'",
+              "Append timestamp to LOG_FILE",
+              "Print confirmation message"
+            ]
+          },
+          {
+            "name": "check_permissions",
+            "purpose": "Validate write permissions",
+            "implementation": [
+              "Check if current directory is writable",
+              "Exit with error code 1 if not writable"
+            ]
+          },
+          {
+            "name": "main",
+            "purpose": "Main execution loop",
+            "implementation": [
+              "Print startup messages",
+              "Call check_permissions",
+              "Call create_log_file", 
+              "While RUNNING: call write_timestamp, sleep INTERVAL"
+            ]
+          }
+        ],
+        "signal_handling": {
+          "signal": "SIGINT",
+          "handler": "cleanup",
+          "command": "trap cleanup SIGINT"
+        }
+      }
+    },
+    {
+      "name": "time_reader.sh",
+      "type": "monitoring_utility",
+      "purpose": "Real-time log monitoring service",
+      "requirements": {
+        "permissions": "executable (chmod +x)",
+        "dependencies": ["bash", "date", "tail", "sed"],
+        "input_file": "time.log"
+      },
+      "implementation": {
+        "shebang": "#!/bin/bash",
+        "variables": {
+          "LOG_FILE": "time.log",
+          "INTERVAL": 7,
+          "RUNNING": true
+        },
+        "functions": [
+          {
+            "name": "cleanup",
+            "purpose": "Handle SIGINT signal for graceful shutdown",
+            "implementation": [
+              "Print shutdown message in Hebrew",
+              "Set RUNNING=false",
+              "Print stop message in English",
+              "Exit with code 0"
+            ]
+          },
+          {
+            "name": "read_last_timestamp",
+            "purpose": "Read latest timestamp from log file",
+            "implementation": [
+              "Check if LOG_FILE exists, return 1 if not",
+              "Check if LOG_FILE is empty, return 1 if empty",
+              "Use tail -n 1 to get last line",
+              "Trim whitespace with sed",
+              "Return 0 if successful, 1 if failed"
+            ]
+          },
+          {
+            "name": "display_timestamp",
+            "purpose": "Display timestamp to user",
+            "implementation": [
+              "If timestamp provided: print 'זמן אחרון: [timestamp]'",
+              "If no timestamp: print error message in Hebrew"
+            ]
+          },
+          {
+            "name": "check_permissions",
+            "purpose": "Validate read permissions",
+            "implementation": [
+              "Check if current directory is readable",
+              "Exit with error code 1 if not readable"
+            ]
+          },
+          {
+            "name": "main",
+            "purpose": "Main execution loop",
+            "implementation": [
+              "Print startup messages",
+              "Call check_permissions",
+              "While RUNNING: call read_last_timestamp, call display_timestamp, sleep INTERVAL"
+            ]
+          }
+        ],
+        "signal_handling": {
+          "signal": "SIGINT", 
+          "handler": "cleanup",
+          "command": "trap cleanup SIGINT"
+        }
+      }
+    }
+  ],
+  "development_guidelines": {
+    "coding_standards": {
+      "indentation": "4 spaces",
+      "variable_naming": "UPPER_CASE for globals, lower_case for locals",
+      "function_naming": "snake_case",
+      "comments": "Hebrew for user messages, English for code comments"
+    },
+    "error_handling": {
+      "file_operations": "Always check file existence and permissions",
+      "signal_handling": "Implement trap for SIGINT",
+      "exit_codes": "0 for success, 1 for errors",
+      "validation": "Check prerequisites before main execution"
+    },
+    "security": {
+      "file_permissions": "Use chmod 644 for log files",
+      "input_validation": "Validate all file paths and operations",
+      "privilege_escalation": "Never require root privileges"
+    }
+  },
+  "testing_instructions": {
+    "unit_tests": [
+      {
+        "test": "Normal operation",
+        "steps": [
+          "Run time_logger.sh in background",
+          "Wait 30 seconds",
+          "Check if time.log exists and contains entries",
+          "Run time_reader.sh",
+          "Verify it displays timestamps",
+          "Stop both with Ctrl+C"
+        ]
+      },
+      {
+        "test": "Permission handling",
+        "steps": [
+          "Remove write permissions from directory",
+          "Run time_logger.sh",
+          "Verify it exits with error message",
+          "Restore permissions"
+        ]
+      },
+      {
+        "test": "File handling",
+        "steps": [
+          "Delete time.log if exists",
+          "Run time_reader.sh",
+          "Verify it handles missing file gracefully",
+          "Create empty time.log",
+          "Verify it handles empty file"
+        ]
+      },
+      {
+        "test": "Concurrent operation",
+        "steps": [
+          "Run time_logger.sh",
+          "Run multiple time_reader.sh instances",
+          "Verify no conflicts or corruption",
+          "Stop all processes"
+        ]
+      }
+    ]
+  },
+  "deployment": {
+    "installation": [
+      "Copy scripts to target directory",
+      "chmod +x time_logger.sh",
+      "chmod +x time_reader.sh",
+      "Verify bash and required utilities available"
+    ],
+    "configuration": [
+      "Edit LOG_FILE variable if different path needed",
+      "Edit INTERVAL variables for different timing",
+      "Ensure target directory has proper permissions"
+    ],
+    "operation": [
+      "Start logger: ./time_logger.sh",
+      "Start reader: ./time_reader.sh", 
+      "Stop with Ctrl+C",
+      "Monitor time.log file growth"
+    ]
+  },
+  "maintenance": {
+    "log_rotation": "Implement external log rotation if needed",
+    "monitoring": "Check disk space usage for log file growth",
+    "updates": "Version control recommended for script changes",
+    "backup": "Regular backup of time.log for historical data"
+  }
+}
